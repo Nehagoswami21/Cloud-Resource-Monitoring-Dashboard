@@ -57,60 +57,71 @@ def dashboard():
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cloud Resource Monitoring Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen p-6">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen p-4 sm:p-6 transition-colors">
   <div class="max-w-6xl mx-auto space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">Cloud Resource Monitoring Dashboard</h1>
-        <p id="host-info" class="text-sm text-slate-500 mt-1">Connecting to node...</p>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Cloud Resource Monitoring Dashboard</h1>
+        <p id="host-info" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Connecting to node...</p>
       </div>
-      <div class="flex items-center gap-3">
-        <span id="uptime" class="px-3 py-1 rounded-full text-xs font-medium bg-slate-200 text-slate-700">Uptime: --</span>
-        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Live • 2s</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="uptime" class="px-3 py-1 rounded-full text-xs font-medium bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Uptime: --</span>
+        <button id="pause-btn" onclick="togglePause()" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 cursor-pointer">Live • 2s</button>
+        <button onclick="refresh()" class="px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">Refresh</button>
+        <button id="theme-btn" onclick="toggleTheme()" class="px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">Dark</button>
       </div>
     </div>
 
-    <div id="alert-box" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 font-medium"></div>
+    <div id="alert-box" class="hidden rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/50 dark:border-amber-700 px-4 py-3 text-sm text-amber-800 dark:text-amber-200 font-medium"></div>
 
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <p class="text-xs font-semibold uppercase text-slate-400">CPU Usage</p>
-        <p id="cpu" class="text-3xl font-extrabold text-indigo-600 mt-2">--%</p>
-        <p id="cores" class="text-xs text-slate-500 mt-1"></p>
+        <p id="cpu" class="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-2">--%</p>
+        <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-3 overflow-hidden"><div id="cpu-bar" class="h-full bg-indigo-500 transition-all duration-300" style="width:0%"></div></div>
+        <p id="cores" class="text-xs text-slate-500 dark:text-slate-400 mt-2"></p>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <p class="text-xs font-semibold uppercase text-slate-400">Memory Usage</p>
-        <p id="mem" class="text-3xl font-extrabold text-violet-600 mt-2">--%</p>
-        <p id="mem-detail" class="text-xs text-slate-500 mt-1"></p>
+        <p id="mem" class="text-3xl font-extrabold text-violet-600 dark:text-violet-400 mt-2">--%</p>
+        <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-3 overflow-hidden"><div id="mem-bar" class="h-full bg-violet-500 transition-all duration-300" style="width:0%"></div></div>
+        <p id="mem-detail" class="text-xs text-slate-500 dark:text-slate-400 mt-2"></p>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <p class="text-xs font-semibold uppercase text-slate-400">Disk Usage</p>
-        <p id="disk" class="text-3xl font-extrabold text-sky-600 mt-2">--%</p>
-        <p id="disk-detail" class="text-xs text-slate-500 mt-1"></p>
+        <p id="disk" class="text-3xl font-extrabold text-sky-600 dark:text-sky-400 mt-2">--%</p>
+        <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-3 overflow-hidden"><div id="disk-bar" class="h-full bg-sky-500 transition-all duration-300" style="width:0%"></div></div>
+        <p id="disk-detail" class="text-xs text-slate-500 dark:text-slate-400 mt-2"></p>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <p class="text-xs font-semibold uppercase text-slate-400">Network I/O</p>
-        <p id="net" class="text-xl font-bold text-emerald-600 mt-2">-- MB</p>
-        <p id="net-detail" class="text-xs text-slate-500 mt-1"></p>
+        <p id="net" class="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">-- MB</p>
+        <p id="net-detail" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p>
       </div>
     </div>
 
     <div class="grid gap-6 lg:grid-cols-3">
-      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h2 class="text-sm font-bold text-slate-700 mb-3">Real-Time CPU &amp; Memory (%)</h2>
+      <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3">Real-Time CPU &amp; Memory (%)</h2>
         <canvas id="metricsChart" height="120"></canvas>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h2 class="text-sm font-bold text-slate-700 mb-3">Top Processes</h2>
-        <table class="w-full text-xs text-left">
-          <thead class="text-slate-400 border-b border-slate-100">
-            <tr><th class="py-2">Process</th><th class="py-2">PID</th><th class="py-2 text-right">MEM%</th></tr>
-          </thead>
-          <tbody id="proc-body" class="divide-y divide-slate-100"></tbody>
-        </table>
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200">Top Processes</h2>
+          <input id="proc-filter" type="text" placeholder="Filter..." oninput="renderProcesses()" class="w-28 px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-slate-100 dark:border-slate-800">
+              <tr><th class="py-2">Process</th><th class="py-2">PID</th><th class="py-2 text-right">MEM%</th></tr>
+            </thead>
+            <tbody id="proc-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -135,10 +146,13 @@ def dashboard():
       document.getElementById('host-info').textContent = `${d.hostname} (${d.os})`;
       document.getElementById('uptime').textContent = `Uptime: ${d.uptime_hours}h`;
       document.getElementById('cpu').textContent = `${d.cpu_percent}%`;
+      document.getElementById('cpu-bar').style.width = `${d.cpu_percent}%`;
       document.getElementById('cores').textContent = `${d.cpu_cores} logical cores`;
       document.getElementById('mem').textContent = `${d.memory_percent}%`;
+      document.getElementById('mem-bar').style.width = `${d.memory_percent}%`;
       document.getElementById('mem-detail').textContent = `${d.memory_used_gb} / ${d.memory_total_gb} GB`;
       document.getElementById('disk').textContent = `${d.disk_percent}%`;
+      document.getElementById('disk-bar').style.width = `${d.disk_percent}%`;
       document.getElementById('disk-detail').textContent = `${d.disk_used_gb} / ${d.disk_total_gb} GB`;
       document.getElementById('net').textContent = `${d.net_recv_mb} MB ↓`;
       document.getElementById('net-detail').textContent = `Sent: ${d.net_sent_mb} MB ↑`;
@@ -160,12 +174,39 @@ def dashboard():
       if (labels.length > 20) { labels.shift(); cpuData.shift(); memData.shift(); }
       chart.update();
 
-      document.getElementById('proc-body').innerHTML = d.top_processes.map(p =>
-        `<tr><td class="py-2 font-medium text-slate-700 truncate max-w-[110px]">${p.name}</td><td class="py-2 text-slate-400">${p.pid}</td><td class="py-2 text-right font-semibold">${p.mem}%</td></tr>`
+      latestProcs = d.top_processes;
+      renderProcesses();
+    }
+
+    let latestProcs = [];
+    let paused = false;
+    function renderProcesses() {
+      const q = document.getElementById('proc-filter').value.trim().toLowerCase();
+      const rows = latestProcs.filter(p => !q || p.name.toLowerCase().includes(q));
+      document.getElementById('proc-body').innerHTML = rows.map(p =>
+        `<tr><td class="py-2 font-medium text-slate-700 dark:text-slate-200 truncate max-w-[110px]">${p.name}</td><td class="py-2 text-slate-400">${p.pid}</td><td class="py-2 text-right font-semibold">${p.mem}%</td></tr>`
       ).join('');
     }
+    function togglePause() {
+      paused = !paused;
+      const btn = document.getElementById('pause-btn');
+      btn.textContent = paused ? 'Paused' : 'Live • 2s';
+      btn.className = paused
+        ? 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 cursor-pointer'
+        : 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 cursor-pointer';
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('crm_theme', isDark ? 'dark' : 'light');
+      document.getElementById('theme-btn').textContent = isDark ? 'Light' : 'Dark';
+    }
+    if (localStorage.getItem('crm_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+      document.getElementById('theme-btn').textContent = 'Light';
+    }
+
     refresh();
-    setInterval(refresh, 2000);
+    setInterval(() => { if (!paused) refresh(); }, 2000);
   </script>
 </body>
 </html>"""
