@@ -110,17 +110,26 @@ def dashboard():
       <div class="spatial-glass rounded-2xl p-5">
         <p class="text-xs font-semibold text-slate-300">CPU Utilization</p>
         <p id="cpu" class="text-3xl font-extrabold text-sky-300 mt-2">--%</p>
-        <p id="cores" class="text-xs text-slate-400 mt-1">-- cores</p>
+        <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mt-2.5">
+          <div id="cpu-bar" class="h-full rounded-full bg-sky-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="cores" class="text-xs text-slate-400 mt-1.5">-- cores</p>
       </div>
       <div class="spatial-glass rounded-2xl p-5">
         <p class="text-xs font-semibold text-slate-300">Memory Allocation</p>
         <p id="mem" class="text-3xl font-extrabold text-indigo-300 mt-2">--%</p>
-        <p id="mem-detail" class="text-xs text-slate-400 mt-1">-- GB</p>
+        <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mt-2.5">
+          <div id="mem-bar" class="h-full rounded-full bg-indigo-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="mem-detail" class="text-xs text-slate-400 mt-1.5">-- GB</p>
       </div>
       <div class="spatial-glass rounded-2xl p-5">
         <p class="text-xs font-semibold text-slate-300">Disk Capacity</p>
         <p id="disk" class="text-3xl font-extrabold text-amber-300 mt-2">--%</p>
-        <p id="disk-detail" class="text-xs text-slate-400 mt-1">-- GB</p>
+        <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mt-2.5">
+          <div id="disk-bar" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="disk-detail" class="text-xs text-slate-400 mt-1.5">-- GB</p>
       </div>
       <div class="spatial-glass rounded-2xl p-5">
         <p class="text-xs font-semibold text-slate-300">Network Throughput</p>
@@ -139,7 +148,10 @@ def dashboard():
       </div>
 
       <div class="spatial-glass rounded-2xl p-5">
-        <h2 class="text-sm font-bold text-white mb-3">Top Processes</h2>
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold text-white">Top Processes</h2>
+          <input id="proc-filter" type="text" placeholder="Filter..." class="w-28 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs text-white placeholder-slate-400 outline-none focus:border-sky-400/60" />
+        </div>
         <table class="w-full text-xs text-left">
           <thead class="text-slate-400 border-b border-white/10">
             <tr><th class="py-2">Process</th><th class="py-2">PID</th><th class="py-2 text-right">MEM%</th></tr>
@@ -172,6 +184,30 @@ def dashboard():
     });
 
     let timerId = null;
+    let lastProcesses = [];
+
+    function renderProcesses() {
+      const q = (document.getElementById('proc-filter').value || '').trim().toLowerCase();
+      const filtered = q
+        ? lastProcesses.filter(p => (p.name || '').toLowerCase().includes(q) || String(p.pid).includes(q))
+        : lastProcesses;
+      const tbody = document.getElementById('proc-body');
+      tbody.replaceChildren();
+      for (const p of filtered) {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.className = 'py-2 font-medium text-slate-200 truncate max-w-[130px]';
+        tdName.textContent = p.name;
+        const tdPid = document.createElement('td');
+        tdPid.className = 'py-2 font-mono text-slate-400';
+        tdPid.textContent = p.pid;
+        const tdMem = document.createElement('td');
+        tdMem.className = 'py-2 text-right font-semibold text-sky-300';
+        tdMem.textContent = `${p.mem}%`;
+        tr.append(tdName, tdPid, tdMem);
+        tbody.appendChild(tr);
+      }
+    }
 
     async function refresh() {
       const res = await fetch('/api/metrics');
@@ -179,10 +215,13 @@ def dashboard():
       document.getElementById('host-info').textContent = `${d.hostname} (${d.os})`;
       document.getElementById('uptime').textContent = `Uptime: ${d.uptime_hours}h`;
       document.getElementById('cpu').textContent = `${d.cpu_percent}%`;
+      document.getElementById('cpu-bar').style.width = `${Math.min(100, d.cpu_percent)}%`;
       document.getElementById('cores').textContent = `${d.cpu_cores} logical cores`;
       document.getElementById('mem').textContent = `${d.memory_percent}%`;
+      document.getElementById('mem-bar').style.width = `${Math.min(100, d.memory_percent)}%`;
       document.getElementById('mem-detail').textContent = `${d.memory_used_gb} / ${d.memory_total_gb} GB`;
       document.getElementById('disk').textContent = `${d.disk_percent}%`;
+      document.getElementById('disk-bar').style.width = `${Math.min(100, d.disk_percent)}%`;
       document.getElementById('disk-detail').textContent = `${d.disk_used_gb} / ${d.disk_total_gb} GB`;
       document.getElementById('net').textContent = `${d.net_recv_mb} MB ↓`;
       document.getElementById('net-detail').textContent = `Sent: ${d.net_sent_mb} MB ↑`;
@@ -204,23 +243,11 @@ def dashboard():
       if (labels.length > 20) { labels.shift(); cpuData.shift(); memData.shift(); }
       chart.update();
 
-      const tbody = document.getElementById('proc-body');
-      tbody.replaceChildren();
-      for (const p of d.top_processes) {
-        const tr = document.createElement('tr');
-        const tdName = document.createElement('td');
-        tdName.className = 'py-2 font-medium text-slate-200 truncate max-w-[130px]';
-        tdName.textContent = p.name;
-        const tdPid = document.createElement('td');
-        tdPid.className = 'py-2 font-mono text-slate-400';
-        tdPid.textContent = p.pid;
-        const tdMem = document.createElement('td');
-        tdMem.className = 'py-2 text-right font-semibold text-sky-300';
-        tdMem.textContent = `${p.mem}%`;
-        tr.append(tdName, tdPid, tdMem);
-        tbody.appendChild(tr);
-      }
+      lastProcesses = d.top_processes || [];
+      renderProcesses();
     }
+
+    document.getElementById('proc-filter').addEventListener('input', renderProcesses);
 
     function resetPolling() {
       if (timerId) clearInterval(timerId);
