@@ -1,19 +1,25 @@
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
-import psutil
+import os
 import platform
 import time
+import psutil
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 
-app = FastAPI(title="Cloud Resource Monitoring Dashboard")
+app = FastAPI(title="Cloud Resource Monitoring Dashboard", version="2.0.0")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "cloud-resource-monitor"}
 
 
 @app.get("/api/metrics")
 def get_metrics():
     cpu_percent = psutil.cpu_percent(interval=0.2)
     memory = psutil.virtual_memory()
-    disk = psutil.disk_usage("/")
+    disk = psutil.disk_usage(os.path.abspath(os.sep))
     net = psutil.net_io_counters()
-    uptime_sec = int(time.time() - psutil.boot_time())
+    uptime_sec = max(0, int(time.time() - psutil.boot_time()))
 
     processes = []
     for p in psutil.process_iter(["pid", "name", "cpu_percent", "memory_percent"]):
@@ -55,61 +61,90 @@ def dashboard():
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cloud Resource Monitoring Dashboard</title>
+  <title>Cloud Resource Telemetry Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at 78% 14%, rgba(29, 78, 216, 0.24), transparent 44%),
+                  radial-gradient(circle at 18% 84%, rgba(14, 165, 233, 0.16), transparent 42%),
+                  linear-gradient(160deg, #090d16 0%, #0f1626 55%, #0a1120 100%);
+    }
+    .spatial-glass {
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 42px -12px rgba(0, 0, 0, 0.6);
+    }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen p-6">
-  <div class="max-w-6xl mx-auto space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">Cloud Resource Monitoring Dashboard</h1>
-        <p id="host-info" class="text-sm text-slate-500 mt-1">Connecting to node...</p>
-      </div>
+<body class="text-slate-100 min-h-screen p-4 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+    <header class="spatial-glass rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <span id="uptime" class="px-3 py-1 rounded-full text-xs font-medium bg-slate-200 text-slate-700">Uptime: --</span>
-        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Live • 2s</span>
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 text-xs font-extrabold text-white border border-white/30 shadow-[0_0_18px_rgba(56,189,248,0.65)]">
+          OPS
+        </span>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Cloud Resource Telemetry Studio</h1>
+          <p id="host-info" class="text-xs text-slate-400 mt-0.5">Connecting to host node...</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span id="uptime" class="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-medium text-slate-200">Uptime: --</span>
+        <select id="poll-rate" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-1 text-xs font-semibold text-sky-300 outline-none">
+          <option value="2000">Stream: 2s</option>
+          <option value="5000">Stream: 5s</option>
+          <option value="0">Paused</option>
+        </select>
+        <span id="live-pill" class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+          <span class="h-2 w-2 rounded-full bg-emerald-400"></span> Live
+        </span>
+      </div>
+    </header>
+
+    <div id="alert-box" class="hidden rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-xs font-semibold text-amber-200"></div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="spatial-glass rounded-2xl p-5">
+        <p class="text-xs font-semibold text-slate-300">CPU Utilization</p>
+        <p id="cpu" class="text-3xl font-extrabold text-sky-300 mt-2">--%</p>
+        <p id="cores" class="text-xs text-slate-400 mt-1">-- cores</p>
+      </div>
+      <div class="spatial-glass rounded-2xl p-5">
+        <p class="text-xs font-semibold text-slate-300">Memory Allocation</p>
+        <p id="mem" class="text-3xl font-extrabold text-indigo-300 mt-2">--%</p>
+        <p id="mem-detail" class="text-xs text-slate-400 mt-1">-- GB</p>
+      </div>
+      <div class="spatial-glass rounded-2xl p-5">
+        <p class="text-xs font-semibold text-slate-300">Disk Capacity</p>
+        <p id="disk" class="text-3xl font-extrabold text-amber-300 mt-2">--%</p>
+        <p id="disk-detail" class="text-xs text-slate-400 mt-1">-- GB</p>
+      </div>
+      <div class="spatial-glass rounded-2xl p-5">
+        <p class="text-xs font-semibold text-slate-300">Network Throughput</p>
+        <p id="net" class="text-2xl font-extrabold text-emerald-300 mt-2">-- MB</p>
+        <p id="net-detail" class="text-xs text-slate-400 mt-1">Sent: -- MB</p>
       </div>
     </div>
 
-    <div id="alert-box" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 font-medium"></div>
-
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-xs font-semibold uppercase text-slate-400">CPU Usage</p>
-        <p id="cpu" class="text-3xl font-extrabold text-indigo-600 mt-2">--%</p>
-        <p id="cores" class="text-xs text-slate-500 mt-1"></p>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-xs font-semibold uppercase text-slate-400">Memory Usage</p>
-        <p id="mem" class="text-3xl font-extrabold text-violet-600 mt-2">--%</p>
-        <p id="mem-detail" class="text-xs text-slate-500 mt-1"></p>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-xs font-semibold uppercase text-slate-400">Disk Usage</p>
-        <p id="disk" class="text-3xl font-extrabold text-sky-600 mt-2">--%</p>
-        <p id="disk-detail" class="text-xs text-slate-500 mt-1"></p>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-xs font-semibold uppercase text-slate-400">Network I/O</p>
-        <p id="net" class="text-xl font-bold text-emerald-600 mt-2">-- MB</p>
-        <p id="net-detail" class="text-xs text-slate-500 mt-1"></p>
-      </div>
-    </div>
-
-    <div class="grid gap-6 lg:grid-cols-3">
-      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h2 class="text-sm font-bold text-slate-700 mb-3">Real-Time CPU &amp; Memory (%)</h2>
+    <div class="grid gap-5 lg:grid-cols-3">
+      <div class="lg:col-span-2 spatial-glass rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-white">Real-Time CPU &amp; Memory Stream (%)</h2>
+          <span class="text-[11px] text-slate-400">Rolling 20 samples</span>
+        </div>
         <canvas id="metricsChart" height="120"></canvas>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h2 class="text-sm font-bold text-slate-700 mb-3">Top Processes</h2>
+      <div class="spatial-glass rounded-2xl p-5">
+        <h2 class="text-sm font-bold text-white mb-3">Top Processes</h2>
         <table class="w-full text-xs text-left">
-          <thead class="text-slate-400 border-b border-slate-100">
+          <thead class="text-slate-400 border-b border-white/10">
             <tr><th class="py-2">Process</th><th class="py-2">PID</th><th class="py-2 text-right">MEM%</th></tr>
           </thead>
-          <tbody id="proc-body" class="divide-y divide-slate-100"></tbody>
+          <tbody id="proc-body" class="divide-y divide-white/10"></tbody>
         </table>
       </div>
     </div>
@@ -122,12 +157,21 @@ def dashboard():
       data: {
         labels,
         datasets: [
-          { label: 'CPU %', data: cpuData, borderColor: '#4f46e5', tension: 0.3, fill: false },
-          { label: 'Memory %', data: memData, borderColor: '#7c3aed', tension: 0.3, fill: false }
+          { label: 'CPU %', data: cpuData, borderColor: '#38bdf8', backgroundColor: 'rgba(56, 189, 248, 0.14)', tension: 0.35, fill: true },
+          { label: 'Memory %', data: memData, borderColor: '#a78bfa', backgroundColor: 'rgba(167, 139, 250, 0.12)', tension: 0.35, fill: true }
         ]
       },
-      options: { animation: false, scales: { y: { min: 0, max: 100 } } }
+      options: {
+        animation: false,
+        plugins: { legend: { labels: { color: '#cbd5e1' } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+          y: { min: 0, max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+        }
+      }
     });
+
+    let timerId = null;
 
     async function refresh() {
       const res = await fetch('/api/metrics');
@@ -149,7 +193,7 @@ def dashboard():
       if (d.disk_percent > 80) alerts.push(`High Disk Usage (${d.disk_percent}%)`);
       const alertBox = document.getElementById('alert-box');
       if (alerts.length) {
-        alertBox.textContent = '⚠️ Alert: ' + alerts.join(' • ');
+        alertBox.textContent = 'Alert: ' + alerts.join(' • ');
         alertBox.classList.remove('hidden');
       } else {
         alertBox.classList.add('hidden');
@@ -160,12 +204,40 @@ def dashboard():
       if (labels.length > 20) { labels.shift(); cpuData.shift(); memData.shift(); }
       chart.update();
 
-      document.getElementById('proc-body').innerHTML = d.top_processes.map(p =>
-        `<tr><td class="py-2 font-medium text-slate-700 truncate max-w-[110px]">${p.name}</td><td class="py-2 text-slate-400">${p.pid}</td><td class="py-2 text-right font-semibold">${p.mem}%</td></tr>`
-      ).join('');
+      const tbody = document.getElementById('proc-body');
+      tbody.replaceChildren();
+      for (const p of d.top_processes) {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.className = 'py-2 font-medium text-slate-200 truncate max-w-[130px]';
+        tdName.textContent = p.name;
+        const tdPid = document.createElement('td');
+        tdPid.className = 'py-2 font-mono text-slate-400';
+        tdPid.textContent = p.pid;
+        const tdMem = document.createElement('td');
+        tdMem.className = 'py-2 text-right font-semibold text-sky-300';
+        tdMem.textContent = `${p.mem}%`;
+        tr.append(tdName, tdPid, tdMem);
+        tbody.appendChild(tr);
+      }
     }
+
+    function resetPolling() {
+      if (timerId) clearInterval(timerId);
+      const ms = Number(document.getElementById('poll-rate').value);
+      const pill = document.getElementById('live-pill');
+      if (ms > 0) {
+        timerId = setInterval(refresh, ms);
+        pill.textContent = 'Live';
+      } else {
+        timerId = null;
+        pill.textContent = 'Paused';
+      }
+    }
+
+    document.getElementById('poll-rate').addEventListener('change', resetPolling);
     refresh();
-    setInterval(refresh, 2000);
+    resetPolling();
   </script>
 </body>
 </html>"""
